@@ -1,15 +1,17 @@
 # motes
 
-> Small, fast, dependency-free **connected-components / blob detection** for C++ — and, soon, the
-> browser via WebAssembly.
+[![CI](https://github.com/raby/motes/actions/workflows/ci.yml/badge.svg)](https://github.com/raby/motes/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@raby/motes)](https://www.npmjs.com/package/@raby/motes)
+
+> Small, fast, dependency-free **connected-components / blob detection** for C++ — and the browser,
+> via WebAssembly.
 
 `motes` finds the connected regions ("motes") in a binary mask and returns each as a blob with a
-bounding box, pixel area and centroid. No OpenCV, no dependencies — one header for C++, and (later)
-an npm package for the web.
+bounding box, pixel area and centroid. No OpenCV, no dependencies — one header for C++, and an npm
+package ([`@raby/motes`](https://www.npmjs.com/package/@raby/motes)) for the web.
 
-> **Status: early build.** Slice 1 — scaffold + public API. The union-find labeller, blob stats,
-> a brute-force property test, a benchmark, the WebAssembly build and a live webcam demo are on the
-> way (see [Roadmap](#roadmap)).
+> **Status: 0.1.1 on npm.** The union-find labeller, blob stats, a brute-force property test, a
+> benchmark and the WebAssembly build are in, and a live webcam demo runs at
+> [digitalbluebird.com/work/motes](https://digitalbluebird.com/work/motes). See [Roadmap](#roadmap).
 
 ## 30-second example
 
@@ -92,8 +94,24 @@ Everything runs client-side — no server, no upload.
 ## Roadmap
 
 Built in small, reviewed slices: C++ core (labeller → blob stats → property test → benchmark) →
-WebAssembly + npm → a live webcam demo. A full write-up will land as a case study on
-[digitalbluebird.com](https://digitalbluebird.com).
+WebAssembly + npm → a live webcam demo, written up as a
+[case study](https://digitalbluebird.com/work/motes). Next, roughly in order:
+
+- a minimum-area filter, to drop specks before they reach your code (core and WebAssembly);
+- a `label` overload that reuses caller-owned buffers, for video loops without per-frame allocation;
+- per-blob orientation and elongation, from second moments.
+
+## Releasing
+
+Pushing a version tag publishes to npm from CI ([`release.yml`](.github/workflows/release.yml)): it
+checks the tag matches `web/package.json`'s version and that `CHANGELOG.md` has an entry for it, runs the
+`prepublishOnly` checks, publishes with provenance, and creates a GitHub Release from the CHANGELOG
+entry. npm trusts the workflow directly (trusted publishing), so no npm token is stored: the one-time
+setup is on npmjs.com, under `@raby/motes` → Settings → Trusted publisher → GitHub Actions (user `raby`,
+repository `motes`, workflow `release.yml`).
+
+Each release: bump the version in `web/package.json`, move `CHANGELOG.md`'s **Unreleased** entries into a
+dated section, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
 ## Licence
 

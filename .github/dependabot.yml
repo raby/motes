@@ -1,0 +1,14 @@
+# Weekly dependency updates, grouped: minor and patch bumps arrive together in one PR per
+# ecosystem, majors one per PR so each can be read.
+version: 2
+# web/package.json has no dependencies, so only the GitHub Actions need watching.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/London
+    groups:
+      actions:
+        patterns: ['*']
