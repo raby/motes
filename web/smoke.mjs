@@ -61,6 +61,44 @@ function check(cond, msg) {
   check(b.length === 1 && b[0].area === 4, 'labelImageData: a white 2x2 square -> 1 blob, area 4')
 }
 
+// 0.2.0: minimum area, shape, and repeated calls of different sizes (the reused heap buffer)
+{
+  const { mask, width, height } = fromAscii(['#....##', '.....##', '..#....', '###...#'])
+  const all = await label(mask, width, height, { connectivity: 4 })
+  const kept = await label(mask, width, height, { connectivity: 4, minArea: 2 })
+  check(all.length === 4, 'minArea default keeps all 4 blobs')
+  check(kept.length === 2 && kept[0].label === 1 && kept[1].label === 2, 'minArea 2 keeps 2, renumbered 1 and 2')
+  check(kept[0].minX === 5 && kept[0].area === 4, 'the square comes first once the speck is dropped')
+}
+{
+  const line = fromAscii(['#...', '.#..', '..#.', '...#'])
+  const [b] = await label(line.mask, line.width, line.height)
+  check(Math.abs(b.orientation - Math.PI / 4) < 1e-9, 'a down-right diagonal line has orientation pi/4')
+  check(Math.abs(b.elongation - 1) < 1e-9, 'a one-pixel line has elongation 1')
+  const square = fromAscii(['###', '###', '###'])
+  const [s] = await label(square.mask, square.width, square.height)
+  check(s.orientation === 0 && Math.abs(s.elongation) < 1e-9, 'a square has orientation 0, elongation 0')
+}
+{
+  const big = fromAscii(['##..##', '##..##', '......', '..##..'])
+  const small = fromAscii(['#.', '.#'])
+  let same = true
+  for (let i = 0; i < 3; i++) {
+    same &&= (await label(big.mask, big.width, big.height)).length === 3
+    same &&= (await label(small.mask, small.width, small.height, { connectivity: 4 })).length === 2
+  }
+  check(same, 'alternating frame sizes give the same answers (reused buffers)')
+}
+{
+  let threw = false
+  try {
+    await label(new Uint8Array(4), 2, 2, { minArea: -1 })
+  } catch (e) {
+    threw = e instanceof RangeError
+  }
+  check(threw, 'label() throws RangeError on a negative minArea')
+}
+
 // error handling
 {
   let threw = false

@@ -4,7 +4,9 @@
 //   label(mask, width, height, options?)  — label a raw binary mask
 //   labelImageData(image, options?)       — threshold an RGBA image, then label it
 //
-// The WASM module loads once, lazily, and is cached. Both functions are async.
+// The WASM module loads once, lazily, and is cached. Both functions are async. For video, call them
+// frame after frame: the mask buffer in the WASM heap and the labeller's scratch memory are reused,
+// so a steady stream of same-sized frames allocates nothing after the first.
 import createMotes from './motes.mjs'
 
 let modulePromise = null
@@ -13,17 +15,33 @@ function moduleReady() {
   return modulePromise
 }
 
+// A WASM-heap buffer for the mask, kept between calls and grown when a frame is larger.
+let heapMask = { ptr: 0, size: 0 }
+function maskBuffer(Module, n) {
+  if (heapMask.size < n) {
+    if (heapMask.ptr !== 0) Module._free(heapMask.ptr)
+    heapMask = { ptr: 0, size: 0 } // stays consistent if the allocation below throws
+    heapMask = { ptr: Module._malloc(n), size: n }
+  }
+  return heapMask.ptr
+}
+
 /**
  * Label the foreground of a binary mask into connected blobs.
  *
  * @param {Uint8Array} mask  width*height bytes, row-major; any non-zero byte is foreground.
  * @param {number} width
  * @param {number} height
- * @param {{connectivity?: 4|8}} [options]  pixel connectivity (default 8).
- * @returns {Promise<Array<{label:number,minX:number,minY:number,maxX:number,maxY:number,area:number,centroidX:number,centroidY:number}>>}
+ * @param {{connectivity?: 4|8, minArea?: number}} [options]  pixel connectivity (default 8);
+ *   minArea drops blobs with fewer pixels (default 1, keep everything) and renumbers the rest.
+ * @returns {Promise<Array<{label:number,minX:number,minY:number,maxX:number,maxY:number,area:number,centroidX:number,centroidY:number,orientation:number,elongation:number}>>}
  */
 export async function label(mask, width, height, options = {}) {
   const connectivity = options.connectivity === 4 ? 4 : 8
+  const minArea = options.minArea ?? 1
+  if (!Number.isInteger(minArea) || minArea < 0) {
+    throw new RangeError(`motes.label: minArea must be a non-negative integer, got ${minArea}`)
+  }
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 0 || height < 0) {
     throw new RangeError(`motes.label: width and height must be non-negative integers, got ${width} x ${height}`)
   }
@@ -36,20 +54,17 @@ export async function label(mask, width, height, options = {}) {
   }
 
   const Module = await moduleReady()
-  const ptr = Module._malloc(n)
-  try {
-    Module.HEAPU8.set(mask.subarray(0, n), ptr)
-    return Module.labelMask(ptr, width, height, connectivity)
-  } finally {
-    Module._free(ptr)
-  }
+  const ptr = maskBuffer(Module, n)
+  // Read HEAPU8 after allocating: growing the heap replaces the view.
+  Module.HEAPU8.set(mask.subarray(0, n), ptr)
+  return Module.labelMask(ptr, width, height, connectivity, Math.min(minArea, 2147483647))
 }
 
 /**
  * Threshold an RGBA image to a binary mask (luma >= threshold is foreground), then label it.
  *
  * @param {{data: Uint8Array|Uint8ClampedArray, width: number, height: number}} image  e.g. a canvas ImageData.
- * @param {{threshold?: number, connectivity?: 4|8}} [options]  luma threshold 0..255 (default 128).
+ * @param {{threshold?: number, connectivity?: 4|8, minArea?: number}} [options]  luma threshold 0..255 (default 128).
  * @returns {Promise<Array>}  same blob shape as `label`.
  */
 export async function labelImageData(image, options = {}) {

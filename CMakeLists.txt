@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14)
-project(motes VERSION 0.1.0 LANGUAGES CXX
+project(motes VERSION 0.2.0 LANGUAGES CXX
         DESCRIPTION "Small, fast, dependency-free connected-components / blob detection")
 
 # Header-only interface library: consumers just add the include directory.

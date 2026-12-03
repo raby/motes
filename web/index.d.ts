@@ -14,11 +14,20 @@ export interface Blob {
   /** Area-weighted centroid. */
   centroidX: number
   centroidY: number
+  /**
+   * Angle of the major axis in radians, in (-π/2, π/2], from +x towards +y (y points down, so a
+   * positive angle tilts down to the right). 0 when the blob has no preferred direction.
+   */
+  orientation: number
+  /** 0 for a blob with no preferred direction, approaching 1 as it stretches; 1 for a one-pixel line. */
+  elongation: number
 }
 
 export interface LabelOptions {
   /** Pixel connectivity (default 8). */
   connectivity?: 4 | 8
+  /** Drop blobs with fewer pixels than this, renumbering the rest 1..n (default 1: keep everything). */
+  minArea?: number
 }
 
 export interface ImageLike {

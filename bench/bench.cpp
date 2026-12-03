@@ -146,12 +146,16 @@ int main() {
 
     const int reps = (c.w * c.h < 1'000'000) ? 300 : 80;
     const double motes_ms = best_ms([&] { sink += label(mask, Connectivity::Eight).size(); }, reps);
+    Labeller labeller; // reused across reps, as a video loop would: no per-frame allocation
+    const double reused_ms = best_ms([&] { sink += labeller.label(mask).size(); }, reps);
     const double flood_ms =
         best_ms([&] { sink += detail::reference_label(mask, Connectivity::Eight).size(); }, reps);
 
     std::printf("%d x %d — %zu blobs\n", c.w, c.h, blobs.size());
     std::printf("  motes (union-find):  %8.3f ms   %7.1f MPix/s   %5.0f fps\n", motes_ms,
                 mpix_per_s(c.w, c.h, motes_ms), 1000.0 / motes_ms);
+    std::printf("  reused Labeller:     %8.3f ms   %7.1f MPix/s   %5.0f fps\n", reused_ms,
+                mpix_per_s(c.w, c.h, reused_ms), 1000.0 / reused_ms);
     std::printf("  flood-fill (oracle): %8.3f ms   (motes %.2fx)\n", flood_ms, flood_ms / motes_ms);
 
     if (c.with_naive) {
