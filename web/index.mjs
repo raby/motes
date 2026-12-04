@@ -6,7 +6,8 @@
 //
 // The WASM module loads once, lazily, and is cached. Both functions are async. For video, call them
 // frame after frame: the mask buffer in the WASM heap and the labeller's scratch memory are reused,
-// so a steady stream of same-sized frames allocates nothing after the first.
+// so a steady stream of same-sized frames needs no new WASM memory after the first (the returned
+// blob objects are still created per frame).
 import createMotes from './motes.mjs'
 
 let modulePromise = null
