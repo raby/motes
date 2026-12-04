@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Documentation
+- README performance table re-measured for 0.2.0 on the same Apple Silicon Mac: 0.94 ms per 640×480
+  frame (0.87 ms in 0.1.0), level with a good flood fill now that both compute blob shape, 28× the
+  naive labeller. Added a CMake-free benchmark command.
+- WebAssembly module size corrected to ~20 KB (it grew from ~16 KB in 0.2.0).
+- The npm README and `index.mjs` overstated reuse in the browser: the WebAssembly memory is reused
+  frame to frame, but the returned blob objects are new each frame. Reworded.
+
 ## [0.2.0] - 2026-12-03
 
 ### Added

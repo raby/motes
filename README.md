@@ -76,32 +76,37 @@ Header-only, so to *use* it you only need the `include/` directory (or add this 
 
 ## Performance
 
-Connected-components labelling is inherently linear, so `motes` is only *modestly* faster than a
-good flood fill — the honest wins are that it is **real-time** and far quicker than the naive way.
+Connected-components labelling is inherently linear, so `motes` runs level with a good flood fill
+— the honest wins are that it is **real-time** and far quicker than the naive way.
 
-Measured for 0.1.0 on an Apple Silicon Mac (clang `-O3`, best of many reps; numbers are
-machine-dependent), on synthetic frames of random filled rectangles. 0.2.0 also accumulates each
-blob's second moments for its shape, which cost about 10% in the benchmark on Linux (gcc 13); the
-benchmark now also times a reused `Labeller`, which matches a fresh `label` call natively, since
-allocation is cheap next to the labelling itself.
+Measured for 0.2.0 on an Apple Silicon Mac (clang `-O3`, best of many reps; numbers are
+machine-dependent), on synthetic frames of random filled rectangles:
 
 | Resolution | motes | throughput | vs flood fill | vs naive iterative |
 |---|---|---|---|---|
-| 640×480 | 0.87 ms | 353 MPix/s (~1150 fps) | 1.06× | **31× faster** |
-| 1280×720 | 3.9 ms | 238 MPix/s (~258 fps) | 1.11× | — |
-| 1920×1080 | 11.2 ms | 186 MPix/s (~90 fps) | 1.13× | — |
+| 640×480 | 0.94 ms | 326 MPix/s (~1060 fps) | 0.98× | **28× faster** |
+| 1280×720 | 4.2 ms | 218 MPix/s (~237 fps) | 1.02× | — |
+| 1920×1080 | 11.9 ms | 174 MPix/s (~84 fps) | 1.05× | — |
 
-A webcam frame is labelled in well under a millisecond — roughly 38× the headroom needed for 30fps —
+0.2.0 computes each blob's orientation and elongation from its second moments, in both labellers.
+On the same Mac that cost about 8% at 640×480 (0.1.0 took 0.87 ms) and brought the flood fill level
+(0.1.0 was 1.06–1.13× faster than it). A reused `Labeller` times the same as a fresh `label` call
+natively, since allocation is cheap next to the labelling itself; what it saves is the allocation.
+
+A webcam frame is labelled in just under a millisecond — roughly 35× the headroom needed for 30fps —
 which is what makes the live browser demo possible. Run it yourself:
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
 ./build/motes_bench
+
+# or, without CMake:
+clang++ -std=c++17 -O3 -Iinclude bench/bench.cpp -o motes_bench && ./motes_bench
 ```
 
 ## In the browser (npm)
 
-The same core ships to npm as a ~16 KB WebAssembly module (`@raby/motes`) — see [`web/`](web/):
+The same core ships to npm as a ~20 KB WebAssembly module (`@raby/motes`) — see [`web/`](web/):
 
 ```js
 import { labelImageData } from '@raby/motes'

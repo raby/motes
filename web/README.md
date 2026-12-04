@@ -28,8 +28,9 @@ const blobs2 = await label(mask, width, height, { connectivity: 4, minArea: 20 }
 ```
 
 Both functions are `async` (the WASM module loads once, lazily, then is cached). Call them every
-frame of a video: the heap buffer and the labeller's scratch memory are reused, so same-sized frames
-allocate nothing after the first. Everything runs **in the browser** — no server, no upload.
+frame of a video: the mask buffer in the WebAssembly heap and the labeller's scratch memory are
+reused, so same-sized frames need no new WebAssembly memory after the first (the returned blob
+objects are still new each frame). Everything runs **in the browser** — no server, no upload.
 
 ## API
 
@@ -44,7 +45,7 @@ allocate nothing after the first. Everything runs **in the browser** — no serv
 ## Performance
 
 Real-time by design: a 640×480 frame labels in well under a millisecond (see the
-[C++ benchmark](https://github.com/raby/motes#performance)). The WASM is ~16 KB.
+[C++ benchmark](https://github.com/raby/motes#performance)). The WASM is ~20 KB.
 
 ## Licence
 
