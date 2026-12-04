@@ -5,6 +5,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-03
+
+### Added
+- Minimum-area filter: `motes::Options { connectivity, min_area }` and `label(mask, options)`; in
+  JavaScript, `{ minArea }` on `label` and `labelImageData`. Smaller blobs are dropped and the rest
+  renumbered 1..n in raster order, so `blobs[i].label == i + 1` still holds.
+- `motes::Labeller`, a reusable labeller that keeps its scratch buffers between calls: frame after
+  frame of the same size allocates nothing once warmed up. The WebAssembly module now labels with one
+  long-lived `Labeller`, and the JS wrapper reuses its heap buffer for the mask instead of allocating
+  and freeing one per call. Natively this matches a fresh `label()` for speed (the benchmark now
+  times both); the gain is no per-frame allocation.
+- Blob shape from second moments: `orientation` (major axis angle in radians, in (-π/2, π/2], from +x
+  towards +y) and `elongation` (0 with no preferred direction, approaching 1 as the blob stretches,
+  exactly 1 for a one-pixel line), in C++ and JavaScript. Both labellers compute them from exact
+  integer sums, so the property test still compares the fast path with the reference field by field.
+- Tests: shape cases, the area filter, and a second property test that runs 800 random masks through
+  one reused `Labeller` with a random minimum area against the filtered reference.
+
+### Changed
+- Accumulating the moments costs about 10% in the native benchmark. The free `label()` is now a thin
+  wrapper over a temporary `Labeller`; results are unchanged apart from the new fields.
+
 ## [0.1.1] - 2026-09-25
 
 ### Fixed

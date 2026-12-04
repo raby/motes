@@ -6,11 +6,12 @@
 > via WebAssembly.
 
 `motes` finds the connected regions ("motes") in a binary mask and returns each as a blob with a
-bounding box, pixel area and centroid. No OpenCV, no dependencies — one header for C++, and an npm
+bounding box, pixel area, centroid, orientation and elongation. No OpenCV, no dependencies — one header for C++, and an npm
 package ([`@raby/motes`](https://www.npmjs.com/package/@raby/motes)) for the web.
 
-> **Status: 0.1.1 on npm.** The union-find labeller, blob stats, a brute-force property test, a
-> benchmark and the WebAssembly build are in, and a live webcam demo runs at
+> **Status: 0.2.0 on npm.** The union-find labeller, blob stats and shape, a minimum-area filter, a
+> reusable labeller for video, a brute-force property test, a benchmark and the WebAssembly build are
+> in, and a live webcam demo runs at
 > [digitalbluebird.com/work/motes](https://digitalbluebird.com/work/motes). See [Roadmap](#roadmap).
 
 ## 30-second example
@@ -23,9 +24,26 @@ motes::Mask mask{pixels.data(), width, height};
 
 std::vector<motes::Blob> blobs = motes::label(mask, motes::Connectivity::Eight);
 for (const motes::Blob& b : blobs) {
-    // b.label, b.min_x..b.max_y, b.area, b.centroid_x, b.centroid_y
+    // b.label, b.min_x..b.max_y, b.area, b.centroid_x, b.centroid_y, b.orientation, b.elongation
 }
 ```
+
+For video, keep one `motes::Labeller` and call it every frame: it reuses its scratch buffers, so a
+stream of same-sized frames allocates nothing once warmed up. `Options` adds a minimum area, which
+drops specks and renumbers the remaining blobs 1..n:
+
+```cpp
+motes::Labeller labeller;
+while (camera.next(pixels)) {
+    const auto& blobs = labeller.label({pixels.data(), width, height},
+                                       {motes::Connectivity::Eight, /*min_area=*/20});
+    // valid until the next call
+}
+```
+
+Shape comes from each blob's second moments. `orientation` is the major axis angle in radians, in
+(-π/2, π/2], measured from +x towards +y (image coordinates, y down). `elongation` runs from 0 (no
+preferred direction: a square, a disc, a single pixel) towards 1 (exactly 1 for a one-pixel line).
 
 ## Why
 
@@ -39,7 +57,8 @@ portable enough to run in a browser tab.
 - **Header-only C++17**, zero dependencies.
 - Two-pass **union-find** connected-components labelling, 4- or 8-connectivity.
 - **Stateless and thread-safe** — `label` reads the mask and returns a fresh result, holding no
-  shared state, so it is safe to call concurrently.
+  shared state, so it is safe to call concurrently. A `Labeller` keeps buffers between calls, so use
+  one per thread.
 - Correctness pinned by a **property test** against a brute-force reference.
 - A self-contained **benchmark** (`bench/`) with published numbers (below).
 - Compiles to **WebAssembly** (Emscripten) and ships on **npm** for the web.
@@ -60,8 +79,11 @@ Header-only, so to *use* it you only need the `include/` directory (or add this 
 Connected-components labelling is inherently linear, so `motes` is only *modestly* faster than a
 good flood fill — the honest wins are that it is **real-time** and far quicker than the naive way.
 
-Measured on an Apple Silicon Mac (clang `-O3`, best of many reps; numbers are machine-dependent),
-on synthetic frames of random filled rectangles:
+Measured for 0.1.0 on an Apple Silicon Mac (clang `-O3`, best of many reps; numbers are
+machine-dependent), on synthetic frames of random filled rectangles. 0.2.0 also accumulates each
+blob's second moments for its shape, which cost about 10% in the benchmark on Linux (gcc 13); the
+benchmark now also times a reused `Labeller`, which matches a fresh `label` call natively, since
+allocation is cheap next to the labelling itself.
 
 | Resolution | motes | throughput | vs flood fill | vs naive iterative |
 |---|---|---|---|---|
@@ -86,7 +108,7 @@ import { labelImageData } from '@raby/motes'
 
 const image = ctx.getImageData(0, 0, canvas.width, canvas.height)
 const blobs = await labelImageData(image, { threshold: 128, connectivity: 8 })
-// each blob: { label, minX, minY, maxX, maxY, area, centroidX, centroidY }
+// each blob: { label, minX, minY, maxX, maxY, area, centroidX, centroidY, orientation, elongation }
 ```
 
 Everything runs client-side — no server, no upload.
@@ -95,11 +117,8 @@ Everything runs client-side — no server, no upload.
 
 Built in small, reviewed slices: C++ core (labeller → blob stats → property test → benchmark) →
 WebAssembly + npm → a live webcam demo, written up as a
-[case study](https://digitalbluebird.com/work/motes). Next, roughly in order:
-
-- a minimum-area filter, to drop specks before they reach your code (core and WebAssembly);
-- a `label` overload that reuses caller-owned buffers, for video loops without per-frame allocation;
-- per-blob orientation and elongation, from second moments.
+[case study](https://digitalbluebird.com/work/motes). 0.2.0 completed the roadmap so far: the
+minimum-area filter, the reusable `Labeller`, and per-blob orientation and elongation.
 
 ## Releasing
 
